@@ -105,7 +105,7 @@ class InstructorWorkspaceTest extends TestCase
     {
         $teacher = $this->teacher();
         $this->withSession(['url.intended' => route('admin.subjects.index')])
-            ->post(route('login-admin.store'), ['email' => $teacher->email, 'password' => 'password'])
+            ->post(route('login-admin.store'), ['portal' => 'instructor', 'email' => $teacher->email, 'password' => 'password'])
             ->assertRedirect(route('instructor.courses.index'))->assertSessionMissing('url.intended');
         $this->assertAuthenticatedAs($teacher);
         $this->get(route('instructor.courses.index'))->assertOk()->assertInertia(fn (Assert $page) => $page

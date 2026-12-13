@@ -52,23 +52,22 @@ class LoginController extends Controller
     }
 
     /**
-     * Handle admin/login request (using email).
+     * Sign in active staff only through their selected portal.
      */
     public function adminStore(Request $request): RedirectResponse
     {
         try {
-            $request->validate([
+            $credentials = $request->validate([
+                'portal' => ['required', 'string', 'in:admin,instructor'],
                 'email' => ['required', 'string', 'email'],
                 'password' => ['required', 'string'],
             ]);
 
-            // Find user by email
-            $user = User::where('email', $request->email)->first();
+            $user = User::where('email', $credentials['email'])->first();
 
-            // Validate credentials and check if user is admin or instructor and active
             if (! $user ||
-                ! Hash::check($request->password, $user->password) ||
-                ! in_array($user->role, ['instructor', 'admin']) ||
+                ! Hash::check($credentials['password'], $user->password) ||
+                $user->role !== $credentials['portal'] ||
                 ! $user->is_active) {
                 throw ValidationException::withMessages([
                     'email' => ['بيانات الدخول غير صحيحة'], // Arabic: Invalid credentials
@@ -88,7 +87,7 @@ class LoginController extends Controller
                 ->with('success', 'مرحبا بعودتك'); // Arabic: Welcome back
         } catch (ValidationException $e) {
             return redirect()->route('login-admin.show')
-                ->withInput($request->only('email'))
+                ->withInput($request->only('email', 'portal'))
                 ->withErrors($e->errors());
         }
     }

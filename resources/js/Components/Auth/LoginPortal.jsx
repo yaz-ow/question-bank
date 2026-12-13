@@ -52,6 +52,7 @@ export function PortalIcon({ name }) {
 
 function LoginForm({
     role,
+    initialPortal,
     initialIdentifier,
     serverErrors,
     onBack,
@@ -62,11 +63,13 @@ function LoginForm({
     const student = role === 'student';
     const field = student ? 'university_id' : 'email';
     const label = student ? messages.universityId : messages.email;
-    const { data, setData, post, reset, processing, errors, setError } =
+    const { data, setData, post, reset, processing, errors, setError, clearErrors } =
         useForm({
             [field]: initialIdentifier,
             password: '',
+            ...(!student && { portal: initialPortal }),
         });
+    const portal = student ? 'student' : data.portal;
     const [showPassword, setShowPassword] = useState(false);
     const panel = useRef(null);
     const back = useRef(null);
@@ -96,6 +99,13 @@ function LoginForm({
         return () => clearTimeout(timer);
     }, []);
 
+    const switchPortal = (next) => {
+        if (processing || next === portal) return;
+        setData({ ...data, portal: next, password: '' });
+        setShowPassword(false);
+        clearErrors();
+    };
+
     const submit = (event) => {
         event.preventDefault();
         if (processing) return;
@@ -118,11 +128,29 @@ function LoginForm({
 
     return (
         <div id={`${role}-login-panel`} className="qb-form-panel" ref={panel}>
+            <Head title={messages[`${portal}Login`]} />
             <div className="qb-form-top">
-                <span className="qb-badge">
-                    <PortalIcon name={student ? 'book' : 'shield'} />
-                    {student ? messages.studentPortal : messages.adminPortal}
-                </span>
+                {student ? (
+                    <span className="qb-badge">
+                        <PortalIcon name="book" />
+                        {messages.studentPortal}
+                    </span>
+                ) : (
+                    <div className="qb-staff-switch" role="group" aria-label={messages.staffRole}>
+                        {['admin', 'instructor'].map((option) => (
+                            <button
+                                key={option}
+                                type="button"
+                                aria-pressed={portal === option}
+                                disabled={processing}
+                                onClick={() => switchPortal(option)}
+                            >
+                                <PortalIcon name={option === 'admin' ? 'shield' : 'book'} />
+                                {messages[option]}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 <button
                     type="button"
                     className="qb-back"
@@ -134,17 +162,20 @@ function LoginForm({
                     {messages.back}
                 </button>
             </div>
-            <h2 className="qb-form-title">
-                {student ? messages.welcomeBack : messages.adminLogin}
+            <h2 className="qb-form-title" aria-live="polite">
+                {student ? messages.welcomeBack : messages[`${portal}Login`]}
             </h2>
             <p className="qb-subtitle">
-                {student ? messages.studentSubtitle : messages.adminSubtitle}
+                {messages[`${portal}Subtitle`]}
             </p>
             <form
                 onSubmit={submit}
-                aria-label={student ? messages.studentForm : messages.adminForm}
+                aria-label={messages[`${portal}Form`]}
                 aria-busy={processing}
             >
+                {errors.portal && (
+                    <p className="qb-error" role="alert">{messages.selectPortal}</p>
+                )}
                 <label className="qb-field" htmlFor={`${role}-${field}`}>
                     {label}
                     <span className="qb-input-wrap">
@@ -267,6 +298,7 @@ function LoginForm({
 export default function LoginPortal({
     initialRole = null,
     initialIdentifier = '',
+    initialPortal = 'admin',
 }) {
     const { errors: pageErrors = EMPTY_ERRORS } = usePage().props;
     const { language, messages, changeLanguage } = usePortalLanguage();
@@ -303,15 +335,7 @@ export default function LoginPortal({
                 if (event.key === 'Escape' && activeRole) close();
             }}
         >
-            <Head
-                title={
-                    activeRole === 'student'
-                        ? messages.studentLogin
-                        : activeRole === 'admin'
-                          ? messages.adminLogin
-                          : messages.welcome
-                }
-            />
+            {!activeRole && <Head title={messages.welcome} />}
             <header className="qb-top">
                 <Link className="qb-brand" href="/">
                     <BrandMark />
@@ -385,6 +409,7 @@ export default function LoginPortal({
                                     <LoginForm
                                         key={role}
                                         role={role}
+                                        initialPortal={initialPortal}
                                         initialIdentifier={
                                             role === initialRole
                                                 ? initialIdentifier

@@ -333,6 +333,36 @@
     font-size: 15px;
     font-weight: 600;
 }
+.auth-entry .qb-staff-switch {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f0f5fd;
+}
+.auth-entry .qb-staff-switch button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 5px 14px;
+    border: 0;
+    border-radius: 9px;
+    font-weight: 600;
+    font-size: 15px;
+    color: #465f7a;
+    background: transparent;
+    transition: background-color 0.18s, color 0.18s;
+}
+.auth-entry .qb-staff-switch button[aria-pressed="false"]:hover {
+    background: #e1ebf9;
+}
+.auth-entry .qb-staff-switch button[aria-pressed="true"] {
+    background: var(--qb-navy);
+    color: #fff;
+}
+.auth-entry .qb-staff-switch .auth-icon,
 .auth-entry .qb-badge .auth-icon {
     width: 18px;
     height: 18px;
@@ -485,6 +515,15 @@
 .auth-entry[dir="ltr"] .qb-back .auth-icon {
     transform: none;
 }
+@media (max-width: 760px) {
+    .auth-entry .qb-staff-switch button {
+        padding-inline: 8px;
+        font-size: 14px;
+    }
+    .auth-entry .qb-form-top {
+        flex-wrap: wrap;
+    }
+}
 @media (min-width: 641px) and (max-height: 850px) {
     .auth-entry.qb-open .qb-intro {
         padding: 12px 0;
@@ -604,9 +643,6 @@
         align-self: flex-start;
         width: 100%;
         padding: 24px 20px;
-    }
-    .auth-entry .qb-form-top {
-        flex-wrap: wrap;
     }
     .auth-entry .qb-form-title {
         font-size: 25px;

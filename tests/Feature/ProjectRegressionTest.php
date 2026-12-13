@@ -134,7 +134,7 @@ class ProjectRegressionTest extends TestCase
             $this->post('/login/student', $data)->assertRedirect('/login/student');
         }
         $this->post('/login/student', $data)->assertStatus(429);
-        $this->post('/login/admin', ['email' => 'missing@example.com', 'password' => 'wrong'])
+        $this->post('/login/admin', ['portal' => 'admin', 'email' => 'missing@example.com', 'password' => 'wrong'])
             ->assertRedirect('/login/admin');
         $this->post('/password/request/student', $data + ['email' => 'missing@example.com'])
             ->assertRedirect('/password/request/student');

@@ -25,7 +25,7 @@ class InstallationTest extends TestCase
         $this->assertTrue($founder->is_active);
         $this->assertNull($founder->university_id);
         $this->assertTrue(Hash::check('secure-password-123', $founder->password));
-        $this->post('/login/admin', ['email' => $founder->email, 'password' => 'secure-password-123'])
+        $this->post('/login/admin', ['portal' => 'admin', 'email' => $founder->email, 'password' => 'secure-password-123'])
             ->assertRedirect('/admin/dashboard');
     }
 

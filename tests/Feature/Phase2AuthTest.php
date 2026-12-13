@@ -201,6 +201,7 @@ class Phase2AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login/admin', [
+            'portal' => 'admin',
             'email' => 'admin@example.com',
             'password' => 'password',
         ]);
@@ -220,6 +221,7 @@ class Phase2AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login/admin', [
+            'portal' => 'instructor',
             'email' => 'instructor@example.com',
             'password' => 'password',
         ]);
@@ -227,6 +229,37 @@ class Phase2AuthTest extends TestCase
         $response->assertRedirect(route('instructor.courses.index'));
         $response->assertSessionHas('success', 'مرحبا بعودتك');
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_staff_cannot_sign_in_through_the_other_role_even_with_valid_credentials(): void
+    {
+        foreach (['admin' => 'instructor', 'instructor' => 'admin'] as $role => $portal) {
+            $user = User::factory()->create(['role' => $role]);
+            $this->post('/login/admin', [
+                'portal' => $portal,
+                'email' => $user->email,
+                'password' => 'password',
+            ])->assertRedirect('/login/admin')->assertSessionHasErrors('email');
+
+            $this->assertGuest();
+            $this->get('/login/admin')->assertInertia(fn ($page) => $page
+                ->component('LoginAdminPage')
+                ->where('portal', $portal)
+                ->where('email', $user->email)
+                ->missing('password'));
+        }
+    }
+
+    public function test_staff_login_requires_a_valid_staff_portal(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        foreach ([[], ['portal' => 'student'], ['portal' => 'other']] as $selection) {
+            $this->post('/login/admin', $selection + [
+                'email' => $user->email,
+                'password' => 'password',
+            ])->assertSessionHasErrors('portal');
+            $this->assertGuest();
+        }
     }
 
     public function test_admin_login_wrong_credentials()
@@ -239,6 +272,7 @@ class Phase2AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login/admin', [
+            'portal' => 'admin',
             'email' => 'admin@example.com',
             'password' => 'wrongpassword',
         ]);
@@ -259,6 +293,7 @@ class Phase2AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login/admin', [
+            'portal' => 'admin',
             'email' => 'M987654321', // Using university ID instead of email
             'password' => 'password',
         ]);
@@ -278,6 +313,7 @@ class Phase2AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login/admin', [
+            'portal' => 'admin',
             'email' => 'student@example.com',
             'password' => 'password',
         ]);
@@ -297,6 +333,7 @@ class Phase2AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login/admin', [
+            'portal' => 'admin',
             'email' => 'admin@example.com',
             'password' => 'password',
         ]);

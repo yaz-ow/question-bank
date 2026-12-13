@@ -37,10 +37,11 @@ Route::get('/login/student', function () {
 })->name('login-student.show');
 Route::post('/login/student', [LoginController::class, 'studentStore'])->name('login-student.store')->middleware('throttle:authentication');
 
-// Admin login
+// Shared administration and instructor login card
 Route::get('/login/admin', function () {
     return Inertia::render('LoginAdminPage', [
         'email' => session()->getOldInput('email', ''),
+        'portal' => old('portal') === 'instructor' ? 'instructor' : 'admin',
     ]);
 })->name('login-admin.show');
 Route::post('/login/admin', [LoginController::class, 'adminStore'])->name('login-admin.store')->middleware('throttle:authentication');
