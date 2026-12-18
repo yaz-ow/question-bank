@@ -1100,12 +1100,15 @@
 .admin-account-table tbody td { overflow-wrap: anywhere; }
 .admin-account-table :is(th, td):nth-child(3) { text-align: start; }
 .admin-account-table tbody td:nth-child(2) { white-space: normal; }
-.admin-students-table th:first-child { width: 23%; }
-.admin-students-table th:nth-child(2) { width: 16%; }
-.admin-students-table th:nth-child(3) { width: 26%; }
-.admin-students-table th:nth-child(4) { width: 15%; }
-.admin-students-table th:nth-child(5) { width: 10%; }
-.admin-students-table th:last-child { width: 10%; }
+.admin-students-table th:first-child { width: 18%; }
+.admin-students-table th:nth-child(2) { width: 14%; }
+.admin-students-table th:nth-child(3) { width: auto; }
+.admin-students-table th:nth-child(4) { width: 16%; white-space: normal; }
+.admin-students-table th:nth-child(5) { width: 114px; }
+.admin-students-table th:last-child { width: 220px; }
+.admin-students-table .admin-row-actions { justify-content: center; }
+.admin-students-table .admin-account-status { padding-inline: 8px; }
+.admin-table-scroll:has(.admin-students-table) { container-type: inline-size; }
 .admin-instructors-table { min-width: 1040px; }
 .admin-instructors-table th:first-child { width: 22%; }
 .admin-instructors-table th:nth-child(2) { width: 24%; }
@@ -1249,4 +1252,18 @@
 }
 .admin-app[lang='en'] .admin-logo strong {
     font-size: 26px;
+}
+
+.admin-students-table .admin-account-action { padding-inline: 8px; }
+@container (max-width: 995px) {
+    .admin-students-table :is(th, td) { padding-inline: 8px; font-size: 16px; }
+    .admin-students-table th:last-child { width: 205px; }
+}
+@container (max-width: 880px) {
+    .admin-students-table .admin-account-inline.is-deleting {
+        position: sticky;
+        inset-inline-start: 8px;
+        width: calc(100cqi - 16px);
+    }
+    .admin-students-table .admin-account-delete-form { grid-template-columns: 1fr; }
 }

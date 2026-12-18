@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountDeletionController;
 use App\Http\Controllers\Admin\InstructorController;
 use App\Http\Controllers\Admin\Questions\QuestionController;
 use App\Http\Controllers\Admin\StudentController;
@@ -151,7 +152,13 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
             Route::put('/admin/instructors/{user}/subjects', [InstructorController::class, 'subjects'])->name('admin.instructors.subjects')->middleware('throttle:admin-actions');
             Route::put('/admin/instructors/{user}', [InstructorController::class, 'update'])->name('admin.instructors.update')->middleware('throttle:admin-actions');
             Route::post('/admin/instructors/{user}/toggle', [InstructorController::class, 'toggle'])->name('admin.instructors.toggle')->middleware('throttle:admin-actions');
-            Route::delete('/admin/instructors/{user}', [InstructorController::class, 'destroy'])->name('admin.instructors.destroy')->middleware('throttle:instructor-deletions');
+
+            Route::middleware('throttle:account-deletions')->group(function () {
+                Route::delete('/admin/students/{user}', [AccountDeletionController::class, 'destroyStudent'])
+                    ->name('admin.students.destroy');
+                Route::delete('/admin/instructors/{user}', [AccountDeletionController::class, 'destroyInstructor'])
+                    ->name('admin.instructors.destroy');
+            });
         });
     });
 });

@@ -75,9 +75,11 @@ class Phase2PasswordRecoveryTest extends TestCase
             $this->assertSame($role, $user->fresh()->role);
             $this->assertTrue($user->fresh()->is_active);
             $this->post("/login/{$portal}", [
-                'email' => $user->email, 'university_id' => $user->university_id,
+                ...($role === 'student'
+                    ? ['university_id' => $user->university_id]
+                    : ['email' => $user->email, 'portal' => $role]),
                 'password' => 'new-password-123',
-            ])->assertRedirect();
+            ])->assertRedirect()->assertSessionHasNoErrors();
             $this->assertAuthenticatedAs($user);
             $this->post('/logout');
         }

@@ -196,12 +196,12 @@ export default function AccountList({
             onSuccess: close,
         });
     };
-    const deleteInstructor = (event) => {
+    const deleteAccount = (event) => {
         event.preventDefault();
-        if (busy || students || !selected) return;
-        deletion.delete(route('admin.instructors.destroy', selected.id), {
+        if (busy || !selected || panel?.kind !== 'delete') return;
+        deletion.delete(route(`${prefix}.destroy`, selected.id), {
             preserveScroll: true,
-            errorBag: 'deleteInstructor',
+            errorBag: students ? 'deleteStudent' : 'deleteInstructor',
             onSuccess: close,
             onFinish: () => deletion.reset('instructor_creation_code'),
         });
@@ -318,9 +318,7 @@ export default function AccountList({
                                     : t('تاريخ الإضافة')}
                             </th>
                             <th scope="col">{t('الحالة')}</th>
-                            <th scope="col">
-                                {students ? t('الإجراء') : t('الإجراءات')}
-                            </th>
+                            <th scope="col">{t('الإجراءات')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -428,35 +426,29 @@ export default function AccountList({
                                                     ? t('تعطيل')
                                                     : t('تفعيل')}
                                             </button>
-                                            {!students && (
-                                                <button
-                                                    id={`account-${user.id}-delete`}
-                                                    type="button"
-                                                    className="admin-account-action admin-account-delete"
-                                                    disabled={busy}
-                                                    aria-label={t('حذف {0}', {
-                                                        0: user.name,
-                                                    })}
-                                                    aria-expanded={
-                                                        selected?.id ===
-                                                            user.id &&
-                                                        panel?.kind === 'delete'
-                                                    }
-                                                    aria-controls={
-                                                        selected?.id ===
-                                                            user.id &&
-                                                        panel?.kind === 'delete'
-                                                            ? `account-panel-${user.id}`
-                                                            : undefined
-                                                    }
-                                                    onClick={() =>
-                                                        open(user, 'delete')
-                                                    }
-                                                >
-                                                    <AdminIcon name="trash" />
-                                                    {t('حذف')}
-                                                </button>
-                                            )}
+                                            <button
+                                                id={`account-${user.id}-delete`}
+                                                type="button"
+                                                className="admin-account-action admin-account-delete"
+                                                disabled={busy}
+                                                aria-label={t('حذف {0}', {
+                                                    0: user.name,
+                                                })}
+                                                aria-expanded={
+                                                    selected?.id === user.id &&
+                                                    panel?.kind === 'delete'
+                                                }
+                                                aria-controls={
+                                                    selected?.id === user.id &&
+                                                    panel?.kind === 'delete'
+                                                        ? `account-panel-${user.id}`
+                                                        : undefined
+                                                }
+                                                onClick={() => open(user, 'delete')}
+                                            >
+                                                <AdminIcon name="trash" />
+                                                {t('حذف')}
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -626,9 +618,7 @@ export default function AccountList({
                                                     </form>
                                                 ) : panel.kind === 'delete' ? (
                                                     <form
-                                                        onSubmit={
-                                                            deleteInstructor
-                                                        }
+                                                        onSubmit={deleteAccount}
                                                         className="admin-account-delete-form"
                                                         aria-label={t(
                                                             'تأكيد حذف {0}',
@@ -649,14 +639,15 @@ export default function AccountList({
                                                                             user.name
                                                                         }
                                                                     </bdi>
-                                                                    {t(
-                                                                        ' نهائيًا؟',
+                                                                    {students && user.university_id && (
+                                                                        <> (<bdi>{user.university_id}</bdi>)</>
                                                                     )}
+                                                                    {t(' نهائيًا؟')}
                                                                 </h3>
                                                                 <p>
-                                                                    {t(
-                                                                        'ستبقى المقررات والأسئلة ونتائج الطلاب محفوظة.',
-                                                                    )}
+                                                                    {students
+                                                                        ? t('سيُحذف حساب الطالب وجميع محاولاته وإجاباته ونتائجه نهائيًا. لا يمكن التراجع عن الحذف.')
+                                                                        : t('ستبقى المقررات والأسئلة ونتائج الطلاب محفوظة.')}
                                                                 </p>
                                                             </div>
                                                         </div>

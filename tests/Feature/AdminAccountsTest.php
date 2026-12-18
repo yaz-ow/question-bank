@@ -6,6 +6,7 @@ use App\Models\Question;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -141,6 +142,7 @@ class AdminAccountsTest extends TestCase
 
     public function test_only_an_active_founder_can_manage_accounts(): void
     {
+        config(['admin.creation_code' => 'creation-secret']);
         $target = User::factory()->create(['role' => 'instructor']);
         $student = User::factory()->create();
         foreach (['student', 'instructor', 'inactive-admin'] as $role) {
@@ -154,10 +156,93 @@ class AdminAccountsTest extends TestCase
             $this->post(route('admin.instructors.toggle', $target), ['is_active' => false])->assertRedirect();
             $this->delete(route('admin.instructors.destroy', $target), ['instructor_creation_code' => 'creation-secret'])->assertRedirect();
             $this->post(route('admin.students.toggle', $student), ['is_active' => false])->assertRedirect();
+            $this->delete(route('admin.students.destroy', $student), ['instructor_creation_code' => 'creation-secret'])->assertRedirect();
         }
         $this->assertTrue($target->fresh()->is_active);
         $this->assertTrue($student->fresh()->is_active);
         $this->assertNotSame('Forbidden', $target->fresh()->name);
+    }
+
+    public function test_student_deletion_requires_the_founder_and_cannot_target_staff(): void
+    {
+        config(['admin.creation_code' => 'creation-secret']);
+        $data = ['instructor_creation_code' => 'creation-secret'];
+        $student = User::factory()->create();
+        $this->delete(route('admin.students.destroy', $student), $data)->assertRedirect(route('login-admin.show'));
+        $this->assertModelExists($student);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin);
+        foreach ([$admin, User::factory()->create(['role' => 'instructor'])] as $staff) {
+            $this->delete(route('admin.students.destroy', $staff), $data)->assertNotFound();
+            $this->assertModelExists($staff);
+        }
+    }
+
+    public function test_student_deletion_rejects_missing_or_invalid_codes_without_flashing_them(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $student = User::factory()->create();
+        $this->from(route('admin.students.index'));
+        config(['admin.creation_code' => 'creation-secret']);
+        foreach ([[], ['instructor_creation_code' => 'wrong-secret'], ['instructor_creation_code' => ['creation-secret']],
+            ['instructor_creation_code' => str_repeat('x', 256)]] as $input) {
+            $this->delete(route('admin.students.destroy', $student), $input)
+                ->assertRedirect(route('admin.students.index'))->assertSessionHasErrors('instructor_creation_code')
+                ->assertSessionMissing('_old_input.instructor_creation_code');
+        }
+        config(['admin.creation_code' => '']);
+        $this->delete(route('admin.students.destroy', $student), ['instructor_creation_code' => 'anything'])
+            ->assertSessionHasErrors('instructor_creation_code');
+        $this->assertModelExists($student);
+    }
+
+    public function test_student_deletion_only_removes_the_selected_account_and_its_records(): void
+    {
+        config(['admin.creation_code' => 'creation-secret', 'session.driver' => 'database']);
+        $this->actingAs($admin = User::factory()->create(['role' => 'admin']));
+        $student = User::factory()->create();
+        $other = User::factory()->create();
+        $subject = Subject::factory()->create();
+        $question = Question::factory()->create(['subject_id' => $subject->id, 'correct_answer' => 'B']);
+
+        foreach ([$student, $other] as $account) {
+            Password::createToken($account);
+            DB::table('sessions')->insert([
+                'id' => 'student-session-'.$account->id, 'user_id' => $account->id,
+                'payload' => base64_encode(serialize([])), 'last_activity' => now()->timestamp,
+            ]);
+            $attempt = $account->quizAttempts()->create([
+                'subject_id' => $subject->id, 'question_count' => 1, 'status' => 'completed',
+                'score' => 1, 'completed_at' => now(),
+            ]);
+            $attempt->items()->create([
+                ...$question->only(['question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_answer']),
+                'question_id' => $question->id, 'position' => 1, 'selected_answer' => 'B',
+                'is_correct' => true, 'answered_at' => now(),
+            ]);
+        }
+        $student->quizAttempts()->create(['subject_id' => $subject->id, 'question_count' => 10]);
+        $data = ['instructor_creation_code' => 'creation-secret'];
+        $this->delete(route('admin.students.destroy', $student), $data)
+            ->assertRedirect(route('admin.students.index'))->assertSessionHas('success')
+            ->assertSessionMissing('_old_input.instructor_creation_code');
+
+        $this->assertModelMissing($student);
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $student->email]);
+        $this->assertDatabaseMissing('sessions', ['user_id' => $student->id]);
+        $this->assertDatabaseMissing('quiz_attempts', ['user_id' => $student->id]);
+        $this->assertDatabaseCount('quiz_items', 1);
+        $this->assertDatabaseHas('quiz_items', ['quiz_attempt_id' => $other->quizAttempts()->sole()->id, 'selected_answer' => 'B']);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $other->email]);
+        $this->assertDatabaseHas('sessions', ['user_id' => $other->id]);
+        $this->assertModelExists($other);
+        $this->assertModelExists($admin);
+        $this->assertModelExists($subject);
+        $this->assertModelExists($question);
+        $this->get(route('admin.students.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('stats.total', 1)->where('students.total', 1)->where('students.data.0.id', $other->id));
+        $this->delete(route('admin.students.destroy', $student), $data)->assertNotFound();
     }
 
     public function test_instructor_deletion_rejects_invalid_codes_without_flashing_the_secret(): void
@@ -220,7 +305,7 @@ class AdminAccountsTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $instructor->id]);
     }
 
-    public function test_instructor_deletion_code_attempts_are_rate_limited(): void
+    public function test_account_deletion_code_attempts_share_a_rate_limit(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         config(['admin.creation_code' => 'creation-secret']);
@@ -231,6 +316,10 @@ class AdminAccountsTest extends TestCase
         }
         $this->delete(route('admin.instructors.destroy', $instructor), ['instructor_creation_code' => 'creation-secret'])
             ->assertStatus(429);
+        $student = User::factory()->create();
+        $this->delete(route('admin.students.destroy', $student), ['instructor_creation_code' => 'creation-secret'])
+            ->assertStatus(429);
+        $this->assertModelExists($student);
         $this->assertDatabaseHas('users', ['id' => $instructor->id]);
     }
 }
